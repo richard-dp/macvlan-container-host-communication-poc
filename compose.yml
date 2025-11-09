@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json
+
+name: network-test
+
+networks:
+  macvlan-test:
+    name: macvlan-test
+    driver: macvlan
+    enable_ipv6: false
+    driver_opts:
+      parent: $MVT_MACVLAN_NAME
+    ipam:
+      config:
+        - subnet: '$MVT_HOST_SUBNET_START/24'
+          gateway: '$MVT_HOST_GATEWAY'
+          ip_range: '$MVT_CONTAINER_SUBNET_RANGE'
+          aux_addresses:
+            host: '$MVT_CONTAINER_SUBNET_START'
+
+services:
+  network-test:
+      build: ./image
+      container_name: network-test
+      networks:
+        macvlan-test:
+          ipv4_address: '$MVT_CONTAINER_IP_ADDRESS'
+      restart: unless-stopped
+      entrypoint: ["bash", "-c", "echo 'Container started'; \
+        ncat -ltv 0.0.0.0 -p $MVT_TEST_PORT 2>&1 | sed -u 's/^/[Container] - /g'; \
+        sleep 1; \
+        echo 'Test message from container' | ncat -tv $MVT_HOST_IP_ADDRESS $MVT_TEST_PORT 2>&1 | sed -u 's/^/[Container] - /g';
+        echo 'Container shutdown'"]
